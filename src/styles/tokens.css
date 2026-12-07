@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme="premium-financial"] {
+  --bg-canvas: #f5f4f0;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f9f8f5;
+  --bg-sidebar: #0b2822;
+  --sidebar-text: #d7e2de;
+  --sidebar-muted: #84a399;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --active-pill-bg: linear-gradient(135deg, #d2ae76 0%, #b48749 100%);
+  --active-pill-text: #111c18;
+  --accent-primary: #155e4b;
+  --accent-secondary: #c59b5f;
+  --text-primary: #111c18;
+  --text-secondary: #5c6b65;
+  --border-subtle: #e5e2da;
+  --header-bg: rgba(245, 244, 240, 0.92);
+}
+
+[data-theme="modern-enterprise"] {
+  --bg-canvas: #f4f6f8;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f8fafc;
+  --bg-sidebar: #f7f8fa;
+  --sidebar-text: #334155;
+  --sidebar-muted: #94a3b8;
+  --sidebar-border: #e2e8f0;
+  --active-pill-bg: #10b981;
+  --active-pill-text: #ffffff;
+  --accent-primary: #10b981;
+  --accent-secondary: #c59b5f;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --border-subtle: #e2e8f0;
+  --header-bg: rgba(255, 255, 255, 0.95);
+}
+
+[data-theme="contemporary-fintech"] {
+  --bg-canvas: #f1f4f8;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f8fafc;
+  --bg-sidebar: #0c2b26;
+  --sidebar-text: #d8e5e1;
+  --sidebar-muted: #7fa096;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --active-pill-bg: #10b981;
+  --active-pill-text: #ffffff;
+  --accent-primary: #10b981;
+  --accent-secondary: #d4af37;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --border-subtle: #e2e8f0;
+  --header-bg: rgba(255, 255, 255, 0.95);
+}
+
+[data-theme="minimal-accounting"] {
+  --bg-canvas: #f7f6f2;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #faf9f6;
+  --bg-sidebar: #faf9f6;
+  --sidebar-text: #334155;
+  --sidebar-muted: #94a3b8;
+  --sidebar-border: #ebe7de;
+  --active-pill-bg: #efe5d1;
+  --active-pill-text: #1e293b;
+  --accent-primary: #163a32;
+  --accent-secondary: #b98f52;
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --border-subtle: #ebe7de;
+  --header-bg: rgba(247, 246, 242, 0.94);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Inter", sans-serif;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-heading {
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
