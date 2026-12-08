@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   User,
   AlertTriangle,
+  Sparkles,
+  Droplets,
 } from "lucide-react";
 import {
   ComputedPayslip,
@@ -21,6 +23,8 @@ import {
 interface DocumentsModuleProps {
   onNavigate: (navId: string) => void;
 }
+
+type PayslipTemplateStyle = "prestige" | "eco";
 
 function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -42,6 +46,19 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
     session?.payslips[0]?.input.id || ""
   );
   const [printAllMode, setPrintAllMode] = useState<boolean>(false);
+  const [payslipStyle, setPayslipStyle] = useState<PayslipTemplateStyle>(
+    () => {
+      const saved = localStorage.getItem(
+        "fidex_payslip_style"
+      ) as PayslipTemplateStyle | null;
+      return saved === "eco" ? "eco" : "prestige";
+    }
+  );
+
+  const handleSelectPayslipStyle = (style: PayslipTemplateStyle) => {
+    setPayslipStyle(style);
+    localStorage.setItem("fidex_payslip_style", style);
+  };
 
   if (!session || session.payslips.length === 0) {
     return (
@@ -54,7 +71,7 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
       >
         <AlertCircle className="w-10 h-10 mx-auto text-[#C59B5F]" />
         <h2 className="text-lg font-bold">
-          Aucune paie calculée en mémoire RAM
+          Aucune paie calculée en mémoire
         </h2>
         <p className="text-xs opacity-70 leading-relaxed">
           Veuillez d'abord saisir un salarié ou importer un fichier Excel dans le module « Traitement de la paie » pour générer les bulletins A4, le livre de paie et l'ordre de virement.
@@ -188,6 +205,8 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
     );
   };
 
+  const isEco = payslipStyle === "eco";
+
   return (
     <div className="space-y-6">
       {/* Full-Bleed Edge-to-Edge 1-Page A4 Print Rules for Bulletins */}
@@ -296,7 +315,7 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
         </div>
       </div>
 
-      {/* TAB 1: BULLETINS DE PAIE A4 — MODÈLE ÉMERAUDE & OR (PLEINE PAGE A4) */}
+      {/* TAB 1: BULLETINS DE PAIE A4 — MODÈLE PRESTIGE OU MODÈLE ÉCO-ENCRE */}
       {activeTab === "bulletins" && (
         <div className="space-y-4">
           {/* Controls Bar (Hidden in Print) */}
@@ -307,23 +326,60 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
             }}
             className="print:hidden p-4 rounded-2xl border shadow-sm flex flex-wrap items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-3">
-              <User className="w-4 h-4 opacity-65" />
-              <span className="text-xs font-semibold">Salarié :</span>
-              <select
-                value={activePayslip.input.id}
-                onChange={(e) => {
-                  setPrintAllMode(false);
-                  setSelectedEmpId(e.target.value);
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <User className="w-4 h-4 opacity-65" />
+                <span className="text-xs font-semibold">Salarié :</span>
+                <select
+                  value={activePayslip.input.id}
+                  onChange={(e) => {
+                    setPrintAllMode(false);
+                    setSelectedEmpId(e.target.value);
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-black/10 text-xs font-bold bg-transparent outline-none"
+                >
+                  {session.payslips.map((p) => (
+                    <option key={p.input.id} value={p.input.id}>
+                      {p.input.matricule} — {p.input.nom_complet} ({formatMad(p.net_a_payer)} MAD)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Template Style Selector: Prestige vs Eco-Ink */}
+              <div
+                style={{
+                  backgroundColor: "var(--bg-surface-muted)",
+                  borderColor: "var(--border-subtle)",
                 }}
-                className="px-3.5 py-2 rounded-xl border border-black/10 text-xs font-bold bg-transparent outline-none"
+                className="inline-flex items-center p-1 rounded-xl border text-xs"
               >
-                {session.payslips.map((p) => (
-                  <option key={p.input.id} value={p.input.id}>
-                    {p.input.matricule} — {p.input.nom_complet} ({formatMad(p.net_a_payer)} MAD)
-                  </option>
-                ))}
-              </select>
+                <button
+                  type="button"
+                  onClick={() => handleSelectPayslipStyle("prestige")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
+                    payslipStyle === "prestige"
+                      ? "bg-[#0B2822] text-[#E6C792] shadow-sm"
+                      : "opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Modèle Prestige</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectPayslipStyle("eco")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
+                    payslipStyle === "eco"
+                      ? "bg-white text-slate-900 border border-slate-300 shadow-sm"
+                      : "opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <Droplets className="w-3.5 h-3.5" />
+                  <span>Modèle Éco-Encre</span>
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -336,7 +392,7 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold hover:opacity-90"
               >
                 <Printer className="w-4 h-4" />
-                <span>Imprimer / PDF ce bulletin (Pleine page A4)</span>
+                <span>Imprimer / PDF ce bulletin</span>
               </button>
 
               <button
@@ -403,44 +459,85 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                     WebkitPrintColorAdjust: "exact",
                     printColorAdjust: "exact",
                   }}
-                  className={`payslip-a4-sheet bg-white text-slate-900 rounded-xl border border-slate-300 shadow-md overflow-hidden max-w-4xl mx-auto print:border-slate-400 ${
-                    index > 0 ? "print:break-before-page" : ""
-                  }`}
+                  className={`payslip-a4-sheet bg-white text-slate-900 rounded-xl border shadow-md overflow-hidden max-w-4xl mx-auto ${
+                    isEco
+                      ? "border-slate-400 print:border-slate-800"
+                      : "border-slate-300 print:border-slate-400"
+                  } ${index > 0 ? "print:break-before-page" : ""}`}
                 >
-                  {/* 1. TOP EMERALD & GOLD HEADER */}
-                  <div className="bg-[#0B2822] text-white px-6 py-4 border-b-[3px] border-[#C59B5F] flex justify-between items-center gap-4 shrink-0">
-                    <div className="space-y-0.5">
-                      <h2 className="text-xl font-bold tracking-wide text-white uppercase">
-                        {session.companyName}
-                      </h2>
-                      <div className="text-[10px] uppercase tracking-[0.18em] text-[#C59B5F] font-semibold">
-                        Bulletin de Paie Réglementaire
+                  {/* 1. TOP HEADER (PRESTIGE EMERALD/GOLD vs ECO WHITE/BLACK) */}
+                  {isEco ? (
+                    <div className="bg-white text-slate-900 px-6 py-4 border-b-2 border-slate-800 flex justify-between items-center gap-4 shrink-0">
+                      <div className="space-y-0.5">
+                        <h2 className="text-xl font-bold tracking-wide text-slate-900 uppercase">
+                          {session.companyName}
+                        </h2>
+                        <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600 font-semibold">
+                          Bulletin de Paie Réglementaire
+                        </div>
+                        <div className="text-[11px] text-slate-700 font-mono pt-0.5">
+                          ICE : {session.companyIce} • N° CNSS :{" "}
+                          {session.companyCnss}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-emerald-100/85 font-mono pt-0.5">
-                        ICE : {session.companyIce} • N° CNSS :{" "}
-                        {session.companyCnss}
-                      </div>
-                    </div>
 
-                    <div className="border-[1.5px] border-[#C59B5F] bg-[#C59B5F]/10 rounded-lg px-4 py-2 text-center">
-                      <div className="text-sm font-bold uppercase tracking-widest text-[#E6C792]">
-                        BULLETIN DE PAIE
-                      </div>
-                      <div className="text-xs font-semibold text-white mt-0.5">
-                        Période : {session.periodLabel}
-                      </div>
-                      <div className="text-[10px] text-emerald-100/80 font-mono mt-0.5">
-                        N° {slipRef} • Art. 370 Code du Travail
+                      <div className="border border-slate-800 bg-slate-50 rounded-lg px-4 py-2 text-center">
+                        <div className="text-sm font-bold uppercase tracking-widest text-slate-900">
+                          BULLETIN DE PAIE
+                        </div>
+                        <div className="text-xs font-semibold text-slate-800 mt-0.5">
+                          Période : {session.periodLabel}
+                        </div>
+                        <div className="text-[10px] text-slate-600 font-mono mt-0.5">
+                          N° {slipRef} • Art. 370 Code du Travail
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="bg-[#0B2822] text-white px-6 py-4 border-b-[3px] border-[#C59B5F] flex justify-between items-center gap-4 shrink-0">
+                      <div className="space-y-0.5">
+                        <h2 className="text-xl font-bold tracking-wide text-white uppercase">
+                          {session.companyName}
+                        </h2>
+                        <div className="text-[10px] uppercase tracking-[0.18em] text-[#C59B5F] font-semibold">
+                          Bulletin de Paie Réglementaire
+                        </div>
+                        <div className="text-[11px] text-emerald-100/85 font-mono pt-0.5">
+                          ICE : {session.companyIce} • N° CNSS :{" "}
+                          {session.companyCnss}
+                        </div>
+                      </div>
+
+                      <div className="border-[1.5px] border-[#C59B5F] bg-[#C59B5F]/10 rounded-lg px-4 py-2 text-center">
+                        <div className="text-sm font-bold uppercase tracking-widest text-[#E6C792]">
+                          BULLETIN DE PAIE
+                        </div>
+                        <div className="text-xs font-semibold text-white mt-0.5">
+                          Période : {session.periodLabel}
+                        </div>
+                        <div className="text-[10px] text-emerald-100/80 font-mono mt-0.5">
+                          N° {slipRef} • Art. 370 Code du Travail
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* MAIN CONTENT (STRETCHES TO FILL FULL A4 SHEET) */}
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                    {/* 2. TWO-COLUMN CREAM EMPLOYEE INFO CARD */}
-                    <div className="bg-[#FAF9F6] border border-slate-300 rounded-lg px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] shrink-0">
+                    {/* 2. TWO-COLUMN EMPLOYEE INFO CARD */}
+                    <div
+                      className={`${
+                        isEco
+                          ? "bg-white border-slate-400"
+                          : "bg-[#FAF9F6] border-slate-300"
+                      } border rounded-lg px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] shrink-0`}
+                    >
                       {/* Left Column */}
-                      <div className="space-y-1 border-r border-slate-300 pr-4">
+                      <div
+                        className={`space-y-1 border-r pr-4 ${
+                          isEco ? "border-slate-300" : "border-slate-300"
+                        }`}
+                      >
                         <div className="flex justify-between">
                           <span className="text-slate-500">Matricule :</span>
                           <strong className="font-mono">
@@ -522,23 +619,53 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                     </div>
 
                     {/* 3. FULL-GRID ACCOUNTING TABLE (EXPANDS VERTICALLY TO FILL PAGE) */}
-                    <div className="border border-slate-300 rounded-lg overflow-hidden flex-1 flex flex-col">
+                    <div
+                      className={`border rounded-lg overflow-hidden flex-1 flex flex-col ${
+                        isEco ? "border-slate-400" : "border-slate-300"
+                      }`}
+                    >
                       <table className="w-full h-full text-left border-collapse text-[11px]">
                         <thead>
-                          <tr className="bg-[#0B2822] text-white text-[10px] uppercase tracking-wider">
-                            <th className="py-2 px-2.5 w-14 border-r border-emerald-900">
+                          <tr
+                            className={
+                              isEco
+                                ? "bg-slate-100 text-slate-900 border-b border-slate-400 text-[10px] uppercase tracking-wider font-bold"
+                                : "bg-[#0B2822] text-white text-[10px] uppercase tracking-wider"
+                            }
+                          >
+                            <th
+                              className={`py-2 px-2.5 w-14 border-r ${
+                                isEco ? "border-slate-300" : "border-emerald-900"
+                              }`}
+                            >
                               Code
                             </th>
-                            <th className="py-2 px-2.5 border-r border-emerald-900">
+                            <th
+                              className={`py-2 px-2.5 border-r ${
+                                isEco ? "border-slate-300" : "border-emerald-900"
+                              }`}
+                            >
                               Désignation des rubriques
                             </th>
-                            <th className="py-2 px-2.5 text-right border-r border-emerald-900">
+                            <th
+                              className={`py-2 px-2.5 text-right border-r ${
+                                isEco ? "border-slate-300" : "border-emerald-900"
+                              }`}
+                            >
                               Base
                             </th>
-                            <th className="py-2 px-2.5 text-right border-r border-emerald-900">
+                            <th
+                              className={`py-2 px-2.5 text-right border-r ${
+                                isEco ? "border-slate-300" : "border-emerald-900"
+                              }`}
+                            >
                               Taux
                             </th>
-                            <th className="py-2 px-2.5 text-right border-r border-emerald-900">
+                            <th
+                              className={`py-2 px-2.5 text-right border-r ${
+                                isEco ? "border-slate-300" : "border-emerald-900"
+                              }`}
+                            >
                               Gains (+)
                             </th>
                             <th className="py-2 px-2.5 text-right">
@@ -723,18 +850,36 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                           )}
 
                           {/* SALAIRE BRUT GLOBAL */}
-                          <tr className="bg-[#FAF9F6] font-bold border-y border-slate-300">
-                            <td className="py-2 px-2.5 text-[#0B2822] border-r border-slate-200">
+                          <tr
+                            className={`font-bold border-y ${
+                              isEco
+                                ? "bg-slate-50 border-slate-400"
+                                : "bg-[#FAF9F6] border-slate-300"
+                            }`}
+                          >
+                            <td
+                              className={`py-2 px-2.5 border-r border-slate-200 ${
+                                isEco ? "text-slate-900" : "text-[#0B2822]"
+                              }`}
+                            >
                               300
                             </td>
-                            <td className="py-2 px-2.5 font-sans text-[#0B2822] border-r border-slate-200">
+                            <td
+                              className={`py-2 px-2.5 font-sans border-r border-slate-200 ${
+                                isEco ? "text-slate-900" : "text-[#0B2822]"
+                              }`}
+                            >
                               SALAIRE BRUT GLOBAL (SBG)
                             </td>
                             <td className="py-2 px-2.5 text-right text-[10px] border-r border-slate-200">
                               SBI: {formatMad(slip.salaire_brut_imposable)}
                             </td>
                             <td className="py-2 px-2.5 text-right border-r border-slate-200"></td>
-                            <td className="py-2 px-2.5 text-right text-[#0B2822] border-r border-slate-200">
+                            <td
+                              className={`py-2 px-2.5 text-right border-r border-slate-200 ${
+                                isEco ? "text-slate-900" : "text-[#0B2822]"
+                              }`}
+                            >
                               {formatMad(slip.salaire_brut_global)}
                             </td>
                             <td className="py-2 px-2.5 text-right"></td>
@@ -935,7 +1080,13 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                         </tbody>
 
                         <tfoot>
-                          <tr className="bg-[#FAF9F6] border-t-2 border-slate-400 font-mono font-bold text-slate-900">
+                          <tr
+                            className={`border-t-2 font-mono font-bold text-slate-900 ${
+                              isEco
+                                ? "bg-slate-100 border-slate-800"
+                                : "bg-[#FAF9F6] border-slate-400"
+                            }`}
+                          >
                             <td className="py-2.5 px-2.5 border-r border-slate-200"></td>
                             <td className="py-2.5 px-2.5 font-sans border-r border-slate-200">
                               TOTAUX DU MOIS
@@ -956,7 +1107,13 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                     {/* BOTTOM ANCHORED SUMMARY & SIGNATURES */}
                     <div className="space-y-3.5 shrink-0">
                       {/* 4. FIVE-CELL TAX & LEAVE SUMMARY STRIP */}
-                      <div className="bg-[#FAF9F6] border border-slate-300 rounded-lg py-2.5 px-2 grid grid-cols-5 divide-x divide-slate-300 text-[10px] text-center font-mono">
+                      <div
+                        className={`${
+                          isEco
+                            ? "bg-white border-slate-400 divide-slate-300"
+                            : "bg-[#FAF9F6] border-slate-300 divide-slate-300"
+                        } border rounded-lg py-2.5 px-2 grid grid-cols-5 divide-x text-[10px] text-center font-mono`}
+                      >
                         <div className="px-1">
                           <span className="font-sans text-slate-600 block">
                             Brut Imposable :
@@ -1002,14 +1159,22 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                         </div>
                       </div>
 
-                      {/* 5. SIGNATURES & EMERALD NET TO PAY CARD */}
+                      {/* 5. SIGNATURES & NET TO PAY CARD */}
                       <div className="flex items-stretch justify-between gap-4">
                         <div className="flex-1 flex flex-col justify-between space-y-2">
                           <div className="grid grid-cols-2 gap-3">
-                            <div className="border border-dashed border-slate-300 rounded-lg px-3 py-2 h-20 text-[10px] text-slate-600">
+                            <div
+                              className={`border border-dashed rounded-lg px-3 py-2 h-20 text-[10px] text-slate-600 ${
+                                isEco ? "border-slate-400" : "border-slate-300"
+                              }`}
+                            >
                               Cachet et signature de l'employeur
                             </div>
-                            <div className="border border-dashed border-slate-300 rounded-lg px-3 py-2 h-20 text-[10px] text-slate-600">
+                            <div
+                              className={`border border-dashed rounded-lg px-3 py-2 h-20 text-[10px] text-slate-600 ${
+                                isEco ? "border-slate-400" : "border-slate-300"
+                              }`}
+                            >
                               Signature du salarié
                             </div>
                           </div>
@@ -1026,17 +1191,31 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                           </div>
                         </div>
 
-                        <div className="bg-[#0B2822] text-white border-2 border-[#C59B5F] px-6 py-4 rounded-xl flex flex-col justify-center items-center min-w-[235px]">
-                          <div className="text-[11px] uppercase tracking-widest text-white font-bold">
-                            NET À PAYER
+                        {isEco ? (
+                          <div className="bg-slate-50 text-slate-900 border-2 border-slate-800 px-6 py-4 rounded-xl flex flex-col justify-center items-center min-w-[235px]">
+                            <div className="text-[11px] uppercase tracking-widest text-slate-700 font-bold">
+                              NET À PAYER
+                            </div>
+                            <div className="text-2xl font-bold font-mono text-slate-900 mt-1">
+                              {formatMad(slip.net_a_payer)} MAD
+                            </div>
+                            <div className="text-[10px] text-slate-600 mt-1">
+                              Payé par {paymentMode.toLowerCase()}
+                            </div>
                           </div>
-                          <div className="text-2xl font-bold font-mono text-[#E6C792] mt-1">
-                            {formatMad(slip.net_a_payer)} MAD
+                        ) : (
+                          <div className="bg-[#0B2822] text-white border-2 border-[#C59B5F] px-6 py-4 rounded-xl flex flex-col justify-center items-center min-w-[235px]">
+                            <div className="text-[11px] uppercase tracking-widest text-white font-bold">
+                              NET À PAYER
+                            </div>
+                            <div className="text-2xl font-bold font-mono text-[#E6C792] mt-1">
+                              {formatMad(slip.net_a_payer)} MAD
+                            </div>
+                            <div className="text-[10px] text-emerald-100/80 mt-1">
+                              Payé par {paymentMode.toLowerCase()}
+                            </div>
                           </div>
-                          <div className="text-[10px] text-emerald-100/80 mt-1">
-                            Payé par {paymentMode.toLowerCase()}
-                          </div>
-                        </div>
+                        )}
                       </div>
                     </div>
                   </div>
