@@ -11,8 +11,14 @@ import {
   MapPin,
   Hash,
   ShieldCheck,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import { supabase, ThemeId } from "../lib/supabase";
+import {
+  loadRamSessionFromBrowser,
+  purgeRamSessionFromBrowser,
+} from "../lib/moroccanPayrollEngine";
 
 export interface CompanyRecord {
   id: string;
@@ -97,6 +103,10 @@ export default function CompaniesModule({
   const [monthlyHours, setMonthlyHours] = useState<number>(191);
   const [dualValidation, setDualValidation] = useState<boolean>(true);
   const [cgnc, setCgnc] = useState(DEFAULT_CGNC);
+
+  // Modal: Delete Confirmation
+  const [deletingCompany, setDeletingCompany] = useState<CompanyRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCompanies = async () => {
     setLoading(true);
@@ -237,6 +247,51 @@ export default function CompaniesModule({
       setErrorMsg(err?.message || "Erreur lors de l'enregistrement.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteCompany = async () => {
+    if (!deletingCompany) return;
+    setDeleting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const { error } = await supabase.rpc("delete_company_safely", {
+        p_company_id: deletingCompany.id,
+      });
+
+      if (error) throw error;
+
+      // Si l'entreprise supprimée était chargée dans la session RAM active, on purge la RAM
+      const activeRam = loadRamSessionFromBrowser();
+      if (activeRam && activeRam.companyId === deletingCompany.id) {
+        purgeRamSessionFromBrowser();
+      }
+
+      // Journalisation au niveau du cabinet
+      await supabase.from("audit_logs").insert({
+        workspace_id: workspaceId,
+        actor_id: userId,
+        action_type: "COMPANY_DELETED",
+        metadata: {
+          raison_sociale: deletingCompany.raison_sociale,
+          ice: deletingCompany.ice,
+        },
+      });
+
+      const deletedName = deletingCompany.raison_sociale;
+      setDeletingCompany(null);
+      setSuccessMsg(`L'entreprise « ${deletedName} » a été supprimée définitivement.`);
+      await fetchCompanies();
+      onDataChanged();
+    } catch (err: any) {
+      setErrorMsg(
+        err?.message ||
+          "Erreur lors de la suppression. Vérifiez que la fonction SQL delete_company_safely est bien créée."
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -398,15 +453,27 @@ export default function CompaniesModule({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-black/5 flex items-center justify-between">
+              <div className="pt-3 border-t border-black/5 flex items-center justify-between gap-2">
                 <span className="text-[11px] opacity-60">CGNC & Règles paie</span>
-                <button
-                  onClick={() => openSettingsModal(comp)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-semibold transition"
-                >
-                  <Settings2 className="w-3.5 h-3.5" />
-                  <span>Paramétrer</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => openSettingsModal(comp)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-xs font-semibold transition"
+                  >
+                    <Settings2 className="w-3.5 h-3.5" />
+                    <span>Paramétrer</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setDeletingCompany(comp);
+                    }}
+                    title="Supprimer cette entreprise"
+                    className="p-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200/70 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -748,6 +815,53 @@ export default function CompaniesModule({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE COMPANY CONFIRMATION MODAL */}
+      {deletingCompany && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              borderColor: "var(--border-subtle)",
+            }}
+            className="max-w-md w-full rounded-2xl border shadow-2xl p-6 space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold">Supprimer cette entreprise ?</h3>
+                <p className="text-xs opacity-75 leading-relaxed">
+                  Vous êtes sur le point de supprimer définitivement le dossier{" "}
+                  <strong>« {deletingCompany.raison_sociale} »</strong> (ICE :{" "}
+                  <span className="font-mono">{deletingCompany.ice}</span>) ainsi que ses paramètres CGNC et totaux archivés.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeletingCompany(null)}
+                className="px-4 py-2 rounded-xl border text-xs font-semibold hover:bg-black/5 transition"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteCompany}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{deleting ? "Suppression..." : "Confirmer la suppression"}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
