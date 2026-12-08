@@ -914,7 +914,9 @@ export async function parseExcelFileToInputs(file: File): Promise<EmployeePayrol
 }
 
 export function saveRamSessionToBrowser(session: RamPayrollSession): void {
-  sessionStorage.setItem(RAM_SESSION_KEY, JSON.stringify(session));
+  const serializedSession = JSON.stringify(session);
+  localStorage.setItem(RAM_SESSION_KEY, serializedSession);
+  sessionStorage.setItem(RAM_SESSION_KEY, serializedSession);
 
   const summary = {
     companyName: session.companyName,
@@ -930,19 +932,40 @@ export function saveRamSessionToBrowser(session: RamPayrollSession): void {
     ),
     totalIr: session.totals.totalIrNet,
   };
-  sessionStorage.setItem(RAM_SUMMARY_KEY, JSON.stringify(summary));
+  const serializedSummary = JSON.stringify(summary);
+  localStorage.setItem(RAM_SUMMARY_KEY, serializedSummary);
+  sessionStorage.setItem(RAM_SUMMARY_KEY, serializedSummary);
 }
 
 export function loadRamSessionFromBrowser(): RamPayrollSession | null {
   try {
-    const raw = sessionStorage.getItem(RAM_SESSION_KEY);
-    return raw ? (JSON.parse(raw) as RamPayrollSession) : null;
+    const raw =
+      localStorage.getItem(RAM_SESSION_KEY) ||
+      sessionStorage.getItem(RAM_SESSION_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as RamPayrollSession;
+
+    if (!localStorage.getItem(RAM_SESSION_KEY)) {
+      localStorage.setItem(RAM_SESSION_KEY, raw);
+    }
+    if (!sessionStorage.getItem(RAM_SESSION_KEY)) {
+      sessionStorage.setItem(RAM_SESSION_KEY, raw);
+      const savedSummary = localStorage.getItem(RAM_SUMMARY_KEY);
+      if (savedSummary) {
+        sessionStorage.setItem(RAM_SUMMARY_KEY, savedSummary);
+      }
+    }
+
+    return parsed;
   } catch {
     return null;
   }
 }
 
 export function purgeRamSessionFromBrowser(): void {
+  localStorage.removeItem(RAM_SESSION_KEY);
+  localStorage.removeItem(RAM_SUMMARY_KEY);
   sessionStorage.removeItem(RAM_SESSION_KEY);
   sessionStorage.removeItem(RAM_SUMMARY_KEY);
 }

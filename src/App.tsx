@@ -192,10 +192,12 @@ export default function App() {
     }[]
   >([]);
 
-  // RAM Financial Summary
+  // Persistent Local Financial Summary
   const [ramSummary, setRamSummary] = useState<RamFinancialSummary | null>(() => {
     try {
-      const raw = sessionStorage.getItem("fidex_ram_summary");
+      const raw =
+        localStorage.getItem("fidex_ram_summary") ||
+        sessionStorage.getItem("fidex_ram_summary");
       return raw ? (JSON.parse(raw) as RamFinancialSummary) : null;
     } catch {
       return null;
@@ -219,7 +221,9 @@ export default function App() {
 
   const refreshRamSummary = () => {
     try {
-      const raw = sessionStorage.getItem("fidex_ram_summary");
+      const raw =
+        localStorage.getItem("fidex_ram_summary") ||
+        sessionStorage.getItem("fidex_ram_summary");
       setRamSummary(raw ? (JSON.parse(raw) as RamFinancialSummary) : null);
     } catch {
       setRamSummary(null);
@@ -335,8 +339,6 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    sessionStorage.removeItem("fidex_ram_summary");
-    sessionStorage.removeItem("fidex_ram_payroll_session");
     await supabase.auth.signOut();
     setHasAuthUser(false);
     setProfile(null);
@@ -540,10 +542,10 @@ export default function App() {
           }}
           className="p-4 border-t text-[11px] relative z-10 flex items-center justify-between"
         >
-          <span>Zero-Retention RAM</span>
+          <span>Stockage Local Sécurisé</span>
           <span className="inline-flex items-center gap-1 text-emerald-500 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Sécurisé
+            Persistant
           </span>
         </div>
       </aside>
@@ -903,7 +905,7 @@ export default function App() {
                   </div>
                   <div>
                     <div className="text-xs font-medium opacity-75">
-                      Confidentialité RAM
+                      Confidentialité Locale
                     </div>
                     <div className="text-lg font-bold text-emerald-700">
                       100% Locale
@@ -1007,7 +1009,7 @@ export default function App() {
                         <div>
                           <div className="font-bold">1. Import & Calcul Paie</div>
                           <div className="text-[11px] opacity-65">
-                            Variables Excel, IR, CNSS, AMO en RAM
+                            Variables Excel, IR, CNSS, AMO
                           </div>
                         </div>
                       </div>
@@ -1233,7 +1235,7 @@ export default function App() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h2 className="text-sm font-bold">
-                          Synthèse financière (RAM)
+                          Synthèse financière
                         </h2>
                         <p className="text-[11px] opacity-60">
                           {ramSummary
