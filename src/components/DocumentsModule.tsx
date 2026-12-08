@@ -22,6 +22,10 @@ interface DocumentsModuleProps {
   onNavigate: (navId: string) => void;
 }
 
+function round2(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
 function formatMad(value: number): string {
   return value.toLocaleString("fr-MA", {
     minimumFractionDigits: 2,
@@ -90,14 +94,12 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
   );
 
   const totalVirementsMad = useMemo(
-    () =>
-      virementPayslips.reduce((sum, p) => sum + p.net_a_payer, 0),
+    () => virementPayslips.reduce((sum, p) => sum + p.net_a_payer, 0),
     [virementPayslips]
   );
 
   const totalMutuelleSalariale = useMemo(
-    () =>
-      session.payslips.reduce((sum, p) => sum + p.mutuelle_salariale, 0),
+    () => session.payslips.reduce((sum, p) => sum + p.mutuelle_salariale, 0),
     [session.payslips]
   );
 
@@ -248,7 +250,7 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
         </div>
       </div>
 
-      {/* TAB 1: BULLETINS DE PAIE A4 */}
+      {/* TAB 1: BULLETINS DE PAIE A4 — DESIGN ÉMERAUDE & OR FIDUCIAIRE */}
       {activeTab === "bulletins" && (
         <div className="space-y-4">
           {/* Controls Bar (Hidden in Print) */}
@@ -304,7 +306,7 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
             </div>
           </div>
 
-          {/* Official Moroccan A4 Payslip Sheet(s) */}
+          {/* Official Moroccan A4 Payslip Sheet(s) — Émeraude & Or Fiduciaire */}
           <div className="space-y-8">
             {payslipsToRender.map((slip, index) => {
               const regime = slip.input.regime_remuneration || "Mensuel";
@@ -312,501 +314,793 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
               const paymentMode = slip.input.mode_paiement || "Virement";
               const baseLabel =
                 regime === "Horaire"
-                  ? `${slip.input.heures_travaillees ?? 191} heures`
+                  ? `${slip.input.heures_travaillees ?? 191} h`
                   : regime === "Journalier"
-                  ? `${slip.input.jours_travailles} jours`
-                  : `${slip.input.jours_travailles}/26 jours`;
+                  ? `${slip.input.jours_travailles} j`
+                  : `${slip.input.jours_travailles}/26 j`;
+
+              const cimrPatronale = Number((slip as any).cimr_patronale || 0);
+              const mutuellePatronale = Number(
+                (slip as any).mutuelle_patronale || 0
+              );
+
+              const totalRetenuesSalariales = round2(
+                slip.total_cotisations_salariales +
+                  slip.ir_net +
+                  slip.input.avances_acomptes +
+                  slip.input.prets_oppositions +
+                  slip.avantages_nature
+              );
+
+              const slipRef = `${session.periodYear}${String(
+                session.periodMonth
+              ).padStart(2, "0")}-${slip.input.matricule}`;
 
               return (
                 <div
                   key={slip.input.id}
-                  className={`bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-sm p-8 max-w-4xl mx-auto print:shadow-none print:border-slate-400 print:rounded-none print:p-6 ${
+                  style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
+                  className={`bg-white text-slate-900 rounded-2xl border border-slate-300 shadow-md overflow-hidden max-w-4xl mx-auto print:shadow-none print:border-slate-400 print:rounded-none ${
                     index > 0 ? "print:break-before-page" : ""
                   }`}
                 >
-                  {/* Top Header */}
-                  <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4">
-                    <div>
-                      <div className="text-lg font-bold uppercase tracking-wide text-slate-900">
-                        {session.companyName}
+                  {/* 1. TOP EMERALD & GOLD HEADER BANNER */}
+                  <div className="bg-[#0B2822] text-white px-7 py-5 border-b-[3px] border-[#C59B5F] flex flex-wrap justify-between items-center gap-4">
+                    <div className="space-y-1">
+                      <div className="text-[10px] uppercase tracking-[0.2em] text-[#C59B5F] font-semibold">
+                        Employeur / Établissement
                       </div>
-                      <div className="text-xs text-slate-600 mt-1 space-y-0.5">
-                        <div>ICE : {session.companyIce}</div>
-                        <div>N° Affiliation CNSS : {session.companyCnss}</div>
+                      <h2 className="text-xl font-bold tracking-wide text-white">
+                        {session.companyName}
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-emerald-100/85 font-mono pt-0.5">
+                        <span>ICE : {session.companyIce}</span>
+                        <span>•</span>
+                        <span>N° CNSS : {session.companyCnss}</span>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-wider">
+
+                    <div className="text-right space-y-1.5">
+                      <div className="inline-block px-3.5 py-1 rounded border border-[#C59B5F] bg-[#C59B5F]/15 text-[#E6C792] text-xs font-bold uppercase tracking-widest">
                         Bulletin de Paie
                       </div>
-                      <div className="text-sm font-bold mt-1.5">
+                      <div className="text-sm font-bold text-white">
                         Période : {session.periodLabel}
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Conforme Art. 370 Code du Travail
+                      <div className="text-[10px] text-emerald-100/75 font-mono">
+                        Réf. {slipRef} • Art. 370 Code du Travail
                       </div>
                     </div>
                   </div>
 
-                  {/* Employee Identity Grid */}
-                  <div className="grid grid-cols-2 gap-4 py-4 border-b border-slate-200 text-xs">
-                    <div className="space-y-1">
-                      <div>
-                        <span className="text-slate-500">Matricule :</span>{" "}
-                        <strong>{slip.input.matricule}</strong> •{" "}
-                        <span className="text-slate-500">Contrat :</span>{" "}
-                        <strong>{contractType}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Nom & Prénom :</span>{" "}
-                        <strong className="text-sm">{slip.input.nom_complet}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Emploi / Catégorie :</span>{" "}
-                        <strong>
-                          {slip.input.fonction} ({slip.input.categorie_pro || "Employé"})
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Date d'embauche :</span>{" "}
-                        <strong>
-                          {slip.input.date_embauche} ({slip.anciennete_annees} an(s))
-                        </strong>
-                        {slip.input.date_depart && (
-                          <span className="text-rose-700 font-semibold ml-2">
-                            • Départ : {slip.input.date_depart}
-                          </span>
-                        )}
-                      </div>
-                      {slip.input.adresse && (
-                        <div className="text-[11px] text-slate-600">
-                          <span className="text-slate-500">Adresse :</span>{" "}
-                          {slip.input.adresse}
-                          {slip.input.ville ? `, ${slip.input.ville}` : ""}
+                  {/* BODY CONTAINER */}
+                  <div className="p-6 space-y-4">
+                    {/* 2. EMPLOYEE IDENTITY CARD (3 STRUCTURED COLUMNS) */}
+                    <div className="bg-[#FAF9F6] border border-slate-200 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-[11px]">
+                      {/* Col 1: Identité & Adresse */}
+                      <div className="space-y-1 sm:border-r sm:border-slate-200 sm:pr-3">
+                        <div className="text-[9px] uppercase tracking-wider font-bold text-[#0B2822] mb-1">
+                          Identité du Salarié
                         </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-1 text-right">
-                      <div>
-                        <span className="text-slate-500">
-                          {slip.input.type_piece || "CIN"} :
-                        </span>{" "}
-                        <strong className="font-mono">{slip.input.cin || "—"}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">N° CNSS Salarié :</span>{" "}
-                        <strong className="font-mono">
-                          {slip.input.cnss_number ||
-                            (slip.input.exonere_cnss ? "Exonéré" : "—")}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Situation / Charges :</span>{" "}
-                        <strong>
-                          {slip.input.situation_familiale} ({slip.input.enfants_charge} enf.)
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">
-                          Base ({regime}) :
-                        </span>{" "}
-                        <strong className="font-mono">
-                          {formatMad(slip.input.salaire_base)} MAD
-                        </strong>
-                      </div>
-                      {slip.input.departement && (
-                        <div className="text-[11px] text-slate-600">
-                          <span className="text-slate-500">Service :</span>{" "}
-                          {slip.input.departement}
+                        <div className="text-xs font-bold text-slate-900">
+                          {slip.input.nom_complet}
                         </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Payslip Rubrics Table */}
-                  <table className="w-full text-left border-collapse text-xs mt-4">
-                    <thead>
-                      <tr className="bg-slate-100 border-y border-slate-300 text-[11px] uppercase text-slate-700">
-                        <th className="py-2 px-2.5">Code</th>
-                        <th className="py-2 px-2.5">Libellé de la rubrique</th>
-                        <th className="py-2 px-2.5 text-right">Base / Nombre</th>
-                        <th className="py-2 px-2.5 text-right">Taux</th>
-                        <th className="py-2 px-2.5 text-right">Gains (+)</th>
-                        <th className="py-2 px-2.5 text-right">Retenues (-)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 font-mono">
-                      <tr>
-                        <td className="py-2 px-2.5">100</td>
-                        <td className="py-2 px-2.5 font-sans">
-                          Salaire de base ({baseLabel})
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.input.salaire_base)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right">{baseLabel}</td>
-                        <td className="py-2 px-2.5 text-right font-semibold">
-                          {formatMad(slip.salaire_base_proratise)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                      </tr>
-
-                      {slip.prime_anciennete > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">110</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Prime d'ancienneté (Art. 350 Code du Travail)
-                          </td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(
-                              slip.salaire_base_proratise + slip.total_heures_supp
-                            )}
-                          </td>
-                          <td className="py-2 px-2.5 text-right">
-                            {slip.taux_anciennete_pct}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.prime_anciennete)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {slip.total_heures_supp > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">120</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Heures supplémentaires (25% / 50% / 100%)
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.total_heures_supp)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {slip.input.prime_imposable > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">130</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Primes et gratifications imposables
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.input.prime_imposable)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {slip.avantages_nature > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">140</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Avantages en nature (Logement / Véhicule)
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.avantages_nature)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {slip.input.indemnite_transport > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">210</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Indemnité de transport (exonérée{" "}
-                            {formatMad(slip.indemnite_transport_exoneree)} MAD)
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.input.indemnite_transport)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {slip.input.prime_panier > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">220</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Indemnité de panier / nourriture
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.input.prime_panier)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {(slip.input.indemnite_deplacement || 0) > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">230</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Indemnité de déplacement / représentation
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right font-semibold">
-                            {formatMad(slip.input.indemnite_deplacement || 0)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                        </tr>
-                      )}
-
-                      {/* Subtotal Brut */}
-                      <tr className="bg-slate-50 font-bold border-y border-slate-300">
-                        <td className="py-2 px-2.5">300</td>
-                        <td className="py-2 px-2.5 font-sans">
-                          SALAIRE BRUT GLOBAL (SBG)
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          SBI: {formatMad(slip.salaire_brut_imposable)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.salaire_brut_global)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                      </tr>
-
-                      {/* Deductions */}
-                      <tr>
-                        <td className="py-2 px-2.5">410</td>
-                        <td className="py-2 px-2.5 font-sans">
-                          Cotisation CNSS Prestations Sociales (Plafond 6 000 MAD)
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.base_cnss_plafonnee)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {slip.input.exonere_cnss ? "Exonéré" : "4,29%"}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.cnss_salariale)}
-                        </td>
-                      </tr>
-
-                      <tr>
-                        <td className="py-2 px-2.5">415</td>
-                        <td className="py-2 px-2.5 font-sans">
-                          Cotisation CNSS Indemnité Perte d'Emploi (IPE)
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.base_cnss_plafonnee)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {slip.input.exonere_cnss ? "Exonéré" : "0,19%"}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.ipe_salariale)}
-                        </td>
-                      </tr>
-
-                      <tr>
-                        <td className="py-2 px-2.5">420</td>
-                        <td className="py-2 px-2.5 font-sans">
-                          Cotisation Assurance Maladie Obligatoire (AMO)
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.salaire_brut_imposable)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {slip.input.exonere_amo ? "Exonéré" : "2,26%"}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.amo_salariale)}
-                        </td>
-                      </tr>
-
-                      {slip.cimr_salariale > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">430</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Cotisation Retraite Complémentaire CIMR
-                          </td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(slip.salaire_brut_imposable)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right">
-                            {slip.input.taux_cimr_pct}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(slip.cimr_salariale)}
-                          </td>
-                        </tr>
-                      )}
-
-                      {slip.mutuelle_salariale > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">440</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Mutuelle / Assurance Groupe (Part salariale)
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">Forfait</td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(slip.mutuelle_salariale)}
-                          </td>
-                        </tr>
-                      )}
-
-                      <tr>
-                        <td className="py-2 px-2.5">500</td>
-                        <td className="py-2 px-2.5 font-sans">
-                          Impôt sur le Revenu (IR Net — SNI :{" "}
-                          {formatMad(slip.salaire_net_imposable)} MAD
-                          {slip.deduction_pret_logement > 0
-                            ? ` | Déd. prêt log. : -${formatMad(
-                                slip.deduction_pret_logement
-                              )}`
-                            : ""}
-                          )
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.salaire_net_imposable)}
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {slip.input.exonere_ir ? "Exonéré" : "Barème 2026"}
-                        </td>
-                        <td className="py-2 px-2.5 text-right"></td>
-                        <td className="py-2 px-2.5 text-right">
-                          {formatMad(slip.ir_net)}
-                        </td>
-                      </tr>
-
-                      {slip.input.avances_acomptes > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">610</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Avances et acomptes sur salaire récupérés
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(slip.input.avances_acomptes)}
-                          </td>
-                        </tr>
-                      )}
-
-                      {slip.input.prets_oppositions > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">620</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Prêts & Oppositions / Saisies-arrêts
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(slip.input.prets_oppositions)}
-                          </td>
-                        </tr>
-                      )}
-
-                      {slip.avantages_nature > 0 && (
-                        <tr>
-                          <td className="py-2 px-2.5">630</td>
-                          <td className="py-2 px-2.5 font-sans">
-                            Reprise avantages en nature déjà perçus
-                          </td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right">—</td>
-                          <td className="py-2 px-2.5 text-right"></td>
-                          <td className="py-2 px-2.5 text-right">
-                            {formatMad(slip.avantages_nature)}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-
-                  {/* Congés Payés Summary Strip (Obligatoire Art. 370) */}
-                  <div className="mt-4 p-2.5 rounded-lg bg-slate-50 border border-slate-200 grid grid-cols-4 gap-2 text-[11px] text-center">
-                    <div>
-                      <span className="text-slate-500 block">
-                        Congés Solde Antérieur
-                      </span>
-                      <strong className="font-mono">
-                        {slip.input.conges_solde_anterieur ?? 0} j
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">
-                        Acquis du mois
-                      </span>
-                      <strong className="font-mono">
-                        +{slip.input.conges_acquis_mois ?? 1.5} j
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">Congés Pris</span>
-                      <strong className="font-mono">
-                        -{slip.input.conges_pris_mois ?? 0} j
-                      </strong>
-                    </div>
-                    <div className="border-l border-slate-300">
-                      <span className="text-slate-600 font-semibold block">
-                        Solde Congés Restant
-                      </span>
-                      <strong className="font-mono text-slate-900">
-                        {slip.conges_solde_restant} jours
-                      </strong>
-                    </div>
-                  </div>
-
-                  {/* Bottom Net & Payment Footer */}
-                  <div className="mt-4 pt-4 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-4">
-                    <div className="text-xs space-y-1">
-                      <div>
-                        <span className="text-slate-500">Mode de paiement :</span>{" "}
-                        <strong>
-                          {paymentMode === "Virement"
-                            ? "Virement Bancaire"
-                            : paymentMode}
-                        </strong>
-                        {slip.input.banque && paymentMode === "Virement" && (
-                          <span className="text-slate-600">
-                            {" "}
-                            ({slip.input.banque})
-                          </span>
-                        )}
-                      </div>
-                      {paymentMode === "Virement" && (
                         <div>
-                          <span className="text-slate-500">RIB :</span>{" "}
-                          <span className="font-mono">
-                            {slip.input.rib || "Non renseigné"}
+                          <span className="text-slate-500">
+                            {slip.input.type_piece || "CIN"} :
+                          </span>{" "}
+                          <strong className="font-mono">
+                            {slip.input.cin || "—"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">N° CNSS :</span>{" "}
+                          <strong className="font-mono">
+                            {slip.input.cnss_number ||
+                              (slip.input.exonere_cnss ? "Exonéré" : "—")}
+                          </strong>
+                        </div>
+                        {slip.input.adresse && (
+                          <div className="text-[10px] text-slate-600 leading-snug pt-0.5">
+                            {slip.input.adresse}
+                            {slip.input.ville ? `, ${slip.input.ville}` : ""}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Col 2: Emploi & Contrat */}
+                      <div className="space-y-1 sm:border-r sm:border-slate-200 sm:pr-3">
+                        <div className="text-[9px] uppercase tracking-wider font-bold text-[#0B2822] mb-1">
+                          Poste & Contrat
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Matricule :</span>{" "}
+                          <strong className="font-mono">
+                            {slip.input.matricule}
+                          </strong>{" "}
+                          <span className="ml-1 px-1.5 py-0.2 rounded bg-emerald-900/10 text-[#0B2822] font-bold text-[10px]">
+                            {contractType}
                           </span>
                         </div>
-                      )}
-                      <div className="text-[11px] text-slate-500 pt-1">
-                        Pour faire valoir ce que de droit, conservez ce bulletin de paie sans limitation de durée.
+                        <div>
+                          <span className="text-slate-500">Fonction :</span>{" "}
+                          <strong>{slip.input.fonction}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Catégorie / Sce :</span>{" "}
+                          <span>
+                            {slip.input.categorie_pro || "Employé"}
+                            {slip.input.departement
+                              ? ` • ${slip.input.departement}`
+                              : ""}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Entrée :</span>{" "}
+                          <strong>{slip.input.date_embauche}</strong> (
+                          {slip.anciennete_annees} an(s))
+                          {slip.input.date_depart && (
+                            <span className="text-rose-700 font-bold ml-1">
+                              • Sortie : {slip.input.date_depart}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Col 3: Situation & Rémunération */}
+                      <div className="space-y-1">
+                        <div className="text-[9px] uppercase tracking-wider font-bold text-[#0B2822] mb-1">
+                          Situation & Rémunération
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Situation fam. :</span>{" "}
+                          <strong>
+                            {slip.input.situation_familiale} (
+                            {slip.input.enfants_charge} enf.)
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Régime paie :</span>{" "}
+                          <strong>{regime}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Base contrat :</span>{" "}
+                          <strong className="font-mono">
+                            {formatMad(slip.input.salaire_base)} MAD
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Règlement :</span>{" "}
+                          <strong>
+                            {paymentMode === "Virement"
+                              ? "Virement Bancaire"
+                              : paymentMode}
+                          </strong>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="bg-slate-900 text-white px-6 py-3.5 rounded-xl text-right">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-300">
-                        Net à Payer (MAD)
+                    {/* 3. GROUPED PAYSLIP RUBRICS TABLE (SAGE PAIE STYLE) */}
+                    <div className="border border-slate-300 rounded-xl overflow-hidden">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                          <tr className="bg-[#0B2822] text-[#E6C792] text-[10px] uppercase tracking-wider">
+                            <th className="py-2 px-2.5 w-12">Code</th>
+                            <th className="py-2 px-2.5">
+                              Désignation des rubriques
+                            </th>
+                            <th className="py-2 px-2.5 text-right">
+                              Base / Nbre
+                            </th>
+                            <th className="py-2 px-2.5 text-right">Taux</th>
+                            <th className="py-2 px-2.5 text-right bg-emerald-950/50">
+                              Gains (+)
+                            </th>
+                            <th className="py-2 px-2.5 text-right bg-emerald-950/50">
+                              Retenues (-)
+                            </th>
+                            <th className="py-2 px-2.5 text-right text-emerald-100/80">
+                              Part Pat.
+                            </th>
+                          </tr>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-200 font-mono">
+                          {/* SECTION I: GAINS & INDEMNITES */}
+                          <tr className="bg-slate-100/90 font-sans">
+                            <td
+                              colSpan={7}
+                              className="py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#0B2822]"
+                            >
+                              I. Éléments de rémunération & Indemnités
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td className="py-1.5 px-2.5 text-slate-500">100</td>
+                            <td className="py-1.5 px-2.5 font-sans">
+                              Salaire de base ({baseLabel})
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.input.salaire_base)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {baseLabel}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                              {formatMad(slip.salaire_base_proratise)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-400">
+                              —
+                            </td>
+                          </tr>
+
+                          {slip.prime_anciennete > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                110
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Prime d'ancienneté (Art. 350 Code du Travail)
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(
+                                  slip.salaire_base_proratise +
+                                    slip.total_heures_supp
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {slip.taux_anciennete_pct}%
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(slip.prime_anciennete)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.total_heures_supp > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                120
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Heures supplémentaires (25% / 50% / 100%)
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(slip.total_heures_supp)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.input.prime_imposable > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                130
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Primes et gratifications imposables
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(slip.input.prime_imposable)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.avantages_nature > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                140
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Avantages en nature (Logement / Véhicule)
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(slip.avantages_nature)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.input.indemnite_transport > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                210
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Indemnité de transport (exonérée{" "}
+                                {formatMad(slip.indemnite_transport_exoneree)} MAD)
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(slip.input.indemnite_transport)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.input.prime_panier > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                220
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Indemnité de panier / nourriture
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(slip.input.prime_panier)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {(slip.input.indemnite_deplacement || 0) > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                230
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Indemnité de déplacement / représentation
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right font-semibold text-slate-900">
+                                {formatMad(
+                                  slip.input.indemnite_deplacement || 0
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* SUBTOTAL SALAIRE BRUT GLOBAL */}
+                          <tr className="bg-[#FAF9F6] font-bold border-y border-slate-300">
+                            <td className="py-1.5 px-2.5 text-[#0B2822]">300</td>
+                            <td className="py-1.5 px-2.5 font-sans text-[#0B2822]">
+                              SALAIRE BRUT GLOBAL (SBG)
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right text-[10px] text-slate-600">
+                              SBI: {formatMad(slip.salaire_brut_imposable)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right text-[#0B2822]">
+                              {formatMad(slip.salaire_brut_global)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                          </tr>
+
+                          {/* SECTION II: COTISATIONS SOCIALES & PREVOYANCE */}
+                          <tr className="bg-slate-100/90 font-sans">
+                            <td
+                              colSpan={7}
+                              className="py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#0B2822]"
+                            >
+                              II. Cotisations sociales & Prévoyance (Parts Salariale & Patronale)
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td className="py-1.5 px-2.5 text-slate-500">410</td>
+                            <td className="py-1.5 px-2.5 font-sans">
+                              CNSS Prestations Sociales (Plafond 6 000 MAD)
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.base_cnss_plafonnee)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {slip.input.exonere_cnss ? "Exon." : "4,29%"}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.cnss_salariale)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-500">
+                              {formatMad(slip.cnss_patronale)}
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td className="py-1.5 px-2.5 text-slate-500">411</td>
+                            <td className="py-1.5 px-2.5 font-sans">
+                              CNSS Allocations Familiales & TFP (Part employeur)
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.salaire_brut_imposable)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">8,00%</td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-400">
+                              0,00
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-500">
+                              {formatMad(
+                                slip.allocations_familiales + slip.tfp_patronale
+                              )}
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td className="py-1.5 px-2.5 text-slate-500">415</td>
+                            <td className="py-1.5 px-2.5 font-sans">
+                              CNSS Indemnité Perte d'Emploi (IPE)
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.base_cnss_plafonnee)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {slip.input.exonere_cnss ? "Exon." : "0,19%"}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.ipe_salariale)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-500">
+                              {formatMad(slip.ipe_patronale)}
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td className="py-1.5 px-2.5 text-slate-500">420</td>
+                            <td className="py-1.5 px-2.5 font-sans">
+                              Assurance Maladie Obligatoire (AMO)
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.salaire_brut_imposable)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {slip.input.exonere_amo ? "Exon." : "2,26%"}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.amo_salariale)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-500">
+                              {formatMad(
+                                slip.amo_patronale + slip.amo_solidarite
+                              )}
+                            </td>
+                          </tr>
+
+                          {(slip.cimr_salariale > 0 || cimrPatronale > 0) && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                430
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Retraite Complémentaire CIMR
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(slip.salaire_brut_imposable)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {slip.input.taux_cimr_pct}%
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(slip.cimr_salariale)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-500">
+                                {formatMad(cimrPatronale)}
+                              </td>
+                            </tr>
+                          )}
+
+                          {(slip.mutuelle_salariale > 0 ||
+                            mutuellePatronale > 0) && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                440
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Mutuelle / Assurance Groupe Santé
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                Forfait
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(slip.mutuelle_salariale)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-500">
+                                {formatMad(mutuellePatronale)}
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* SECTION III: FISCALITE & RETENUES DIVERSES */}
+                          <tr className="bg-slate-100/90 font-sans">
+                            <td
+                              colSpan={7}
+                              className="py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#0B2822]"
+                            >
+                              III. Impôt sur le Revenu (IR) & Retenues diverses
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td className="py-1.5 px-2.5 text-slate-500">500</td>
+                            <td className="py-1.5 px-2.5 font-sans">
+                              Impôt sur le Revenu (IR Net — Barème LF 2026)
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {formatMad(slip.salaire_net_imposable)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right">
+                              {slip.input.exonere_ir ? "Exon." : "LF 2026"}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right"></td>
+                            <td className="py-1.5 px-2.5 text-right font-semibold">
+                              {formatMad(slip.ir_net)}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-right text-slate-400">
+                              —
+                            </td>
+                          </tr>
+
+                          {slip.input.avances_acomptes > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                610
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Avances et acomptes sur salaire récupérés
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(slip.input.avances_acomptes)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.input.prets_oppositions > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                620
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Prêts & Oppositions / Saisies-arrêts
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(slip.input.prets_oppositions)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+
+                          {slip.avantages_nature > 0 && (
+                            <tr>
+                              <td className="py-1.5 px-2.5 text-slate-500">
+                                630
+                              </td>
+                              <td className="py-1.5 px-2.5 font-sans">
+                                Reprise avantages en nature déjà perçus
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right">—</td>
+                              <td className="py-1.5 px-2.5 text-right"></td>
+                              <td className="py-1.5 px-2.5 text-right">
+                                {formatMad(slip.avantages_nature)}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right text-slate-400">
+                                —
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+
+                        <tfoot>
+                          <tr className="bg-slate-100 border-t-2 border-slate-400 font-mono font-bold text-slate-900">
+                            <td colSpan={4} className="py-2 px-2.5 font-sans">
+                              TOTAUX DES MOUVEMENTS DU MOIS
+                            </td>
+                            <td className="py-2 px-2.5 text-right text-[#0B2822]">
+                              {formatMad(slip.salaire_brut_global)}
+                            </td>
+                            <td className="py-2 px-2.5 text-right text-rose-800">
+                              {formatMad(totalRetenuesSalariales)}
+                            </td>
+                            <td className="py-2 px-2.5 text-right text-slate-600">
+                              {formatMad(slip.total_charges_patronales)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    {/* 4. SYNTHESIS TABLES: TAX BASES & CONGES PAYES */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[10px]">
+                      {/* Box A: Bases fiscales & Coût employeur */}
+                      <div className="border border-slate-200 rounded-xl overflow-hidden">
+                        <div className="bg-slate-100 px-3 py-1.5 font-bold uppercase tracking-wider text-[#0B2822] border-b border-slate-200">
+                          Récapitulatif Bases & Cumuls (MAD)
+                        </div>
+                        <div className="p-2.5 grid grid-cols-3 gap-2 font-mono text-center">
+                          <div>
+                            <span className="font-sans text-slate-500 block">
+                              Brut Imposable
+                            </span>
+                            <strong>
+                              {formatMad(slip.salaire_brut_imposable)}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="font-sans text-slate-500 block">
+                              Frais Prof.
+                            </span>
+                            <strong>
+                              {formatMad(slip.frais_professionnels)}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="font-sans text-slate-500 block">
+                              Net Imposable
+                            </span>
+                            <strong>
+                              {formatMad(slip.salaire_net_imposable)}
+                            </strong>
+                          </div>
+                        </div>
+                        <div className="px-3 py-1.5 bg-[#FAF9F6] border-t border-slate-200 flex justify-between items-center">
+                          <span className="text-slate-600">
+                            Coût total employeur (Brut + Ch. Pat.) :
+                          </span>
+                          <strong className="font-mono text-slate-900">
+                            {formatMad(slip.cout_total_employeur)} MAD
+                          </strong>
+                        </div>
                       </div>
-                      <div className="text-xl font-bold font-mono">
-                        {formatMad(slip.net_a_payer)} MAD
+
+                      {/* Box B: Compteur Congés Payés (Art. 370) */}
+                      <div className="border border-slate-200 rounded-xl overflow-hidden">
+                        <div className="bg-slate-100 px-3 py-1.5 font-bold uppercase tracking-wider text-[#0B2822] border-b border-slate-200">
+                          Compteur des Congés Payés (Art. 370 CT)
+                        </div>
+                        <div className="p-2.5 grid grid-cols-4 gap-1 font-mono text-center">
+                          <div>
+                            <span className="font-sans text-slate-500 block">
+                              Antérieur
+                            </span>
+                            <strong>
+                              {slip.input.conges_solde_anterieur ?? 0} j
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="font-sans text-slate-500 block">
+                              Acquis
+                            </span>
+                            <strong>
+                              +{slip.input.conges_acquis_mois ?? 1.5} j
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="font-sans text-slate-500 block">
+                              Pris
+                            </span>
+                            <strong>
+                              -{slip.input.conges_pris_mois ?? 0} j
+                            </strong>
+                          </div>
+                          <div className="border-l border-slate-200">
+                            <span className="font-sans text-[#0B2822] font-bold block">
+                              Solde
+                            </span>
+                            <strong className="text-[#0B2822]">
+                              {slip.conges_solde_restant} j
+                            </strong>
+                          </div>
+                        </div>
+                        <div className="px-3 py-1.5 bg-[#FAF9F6] border-t border-slate-200 text-slate-600 truncate">
+                          {slip.deduction_pret_logement > 0
+                            ? `Déduction intérêts prêt logement : -${formatMad(
+                                slip.deduction_pret_logement
+                              )} MAD`
+                            : "Droit légal : 1,5 jour ouvrable par mois de service effectif"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 5. BOTTOM FOOTER: PAYMENT DETAILS, CACHET/SIGNATURE & NET TO PAY */}
+                    <div className="pt-2 flex flex-wrap items-stretch justify-between gap-4">
+                      {/* Left: Payment info & Stamp box */}
+                      <div className="flex-1 min-w-[260px] flex flex-col justify-between space-y-2.5 text-xs">
+                        <div className="space-y-0.5">
+                          <div>
+                            <span className="text-slate-500">
+                              Mode de paiement :
+                            </span>{" "}
+                            <strong>
+                              {paymentMode === "Virement"
+                                ? "Virement Bancaire"
+                                : paymentMode}
+                            </strong>
+                            {slip.input.banque && paymentMode === "Virement" && (
+                              <span className="text-slate-600">
+                                {" "}
+                                ({slip.input.banque})
+                              </span>
+                            )}
+                          </div>
+                          {paymentMode === "Virement" && (
+                            <div>
+                              <span className="text-slate-500">RIB :</span>{" "}
+                              <span className="font-mono font-medium">
+                                {slip.input.rib || "Non renseigné"}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 pt-1">
+                          <div className="border border-dashed border-slate-300 rounded-lg p-2 h-14 text-[9px] text-slate-400 uppercase tracking-wider">
+                            Cachet et signature de l'employeur
+                          </div>
+                          <div className="border border-dashed border-slate-300 rounded-lg p-2 h-14 text-[9px] text-slate-400 uppercase tracking-wider">
+                            Signature du salarié
+                          </div>
+                        </div>
+
+                        <div className="text-[10px] text-slate-500">
+                          Pour faire valoir ce que de droit, conservez ce bulletin de paie sans limitation de durée.
+                        </div>
+                      </div>
+
+                      {/* Right: Emerald & Gold Net à Payer Card */}
+                      <div className="bg-[#0B2822] text-white border-2 border-[#C59B5F] px-6 py-4 rounded-xl flex flex-col justify-center items-end min-w-[230px]">
+                        <div className="text-[10px] uppercase tracking-[0.18em] text-[#E6C792] font-semibold">
+                          Net à Payer (MAD)
+                        </div>
+                        <div className="text-2xl font-bold font-mono text-white mt-1">
+                          {formatMad(slip.net_a_payer)}{" "}
+                          <span className="text-sm text-[#C59B5F]">MAD</span>
+                        </div>
+                        <div className="text-[10px] text-emerald-100/75 mt-1">
+                          Payé le {session.periodLabel}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -880,7 +1174,9 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                   <tr key={p.input.id}>
                     <td className="py-2.5 px-2.5">{p.input.matricule}</td>
                     <td className="py-2.5 px-2.5 font-sans">
-                      <span className="font-semibold">{p.input.nom_complet}</span>
+                      <span className="font-semibold">
+                        {p.input.nom_complet}
+                      </span>
                       <span className="ml-1.5 text-[10px] opacity-60">
                         ({p.input.type_contrat || "CDI"})
                       </span>
