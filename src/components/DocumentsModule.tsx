@@ -13,6 +13,8 @@ import {
   AlertTriangle,
   Sparkles,
   Droplets,
+  Check,
+  Search,
 } from "lucide-react";
 import {
   ComputedPayslip,
@@ -45,7 +47,11 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
   const [selectedEmpId, setSelectedEmpId] = useState<string>(
     session?.payslips[0]?.input.id || ""
   );
-  const [printAllMode, setPrintAllMode] = useState<boolean>(false);
+  const [selectedForPrintIds, setSelectedForPrintIds] = useState<string[]>(
+    () => session?.payslips.map((p) => p.input.id) || []
+  );
+  const [empSearchQuery, setEmpSearchQuery] = useState<string>("");
+  const [printScope, setPrintScope] = useState<"single" | "selected">("single");
   const [payslipStyle, setPayslipStyle] = useState<PayslipTemplateStyle>(
     () => {
       const saved = localStorage.getItem(
@@ -92,7 +98,29 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
     session.payslips.find((p) => p.input.id === selectedEmpId) ||
     session.payslips[0];
 
-  const payslipsToRender = printAllMode ? session.payslips : [activePayslip];
+  const selectedPayslips = useMemo(
+    () =>
+      session.payslips.filter((p) =>
+        selectedForPrintIds.includes(p.input.id)
+      ),
+    [session.payslips, selectedForPrintIds]
+  );
+
+  const filteredPayslipsForChecklist = useMemo(() => {
+    const q = empSearchQuery.trim().toLowerCase();
+    if (!q) return session.payslips;
+    return session.payslips.filter(
+      (p) =>
+        p.input.nom_complet.toLowerCase().includes(q) ||
+        p.input.matricule.toLowerCase().includes(q) ||
+        (p.input.departement || "").toLowerCase().includes(q)
+    );
+  }, [session.payslips, empSearchQuery]);
+
+  const payslipsToRender =
+    printScope === "selected" && selectedPayslips.length > 0
+      ? selectedPayslips
+      : [activePayslip];
 
   const virementPayslips = useMemo(
     () =>
@@ -120,8 +148,23 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
     [session.payslips]
   );
 
-  const handlePrint = (all: boolean) => {
-    setPrintAllMode(all);
+  const toggleEmployeeForPrint = (id: string) => {
+    setSelectedForPrintIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllForPrint = () => {
+    setSelectedForPrintIds(session.payslips.map((p) => p.input.id));
+  };
+
+  const handleClearAllForPrint = () => {
+    setSelectedForPrintIds([]);
+  };
+
+  const handlePrint = (scope: "single" | "selected") => {
+    if (scope === "selected" && selectedPayslips.length === 0) return;
+    setPrintScope(scope);
     setTimeout(() => {
       window.print();
     }, 120);
@@ -318,93 +361,215 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
       {/* TAB 1: BULLETINS DE PAIE A4 — MODÈLE PRESTIGE OU MODÈLE ÉCO-ENCRE */}
       {activeTab === "bulletins" && (
         <div className="space-y-4">
-          {/* Controls Bar (Hidden in Print) */}
+          {/* Controls & Custom Print Selection Bar (Hidden in Print) */}
           <div
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
             }}
-            className="print:hidden p-4 rounded-2xl border shadow-sm flex flex-wrap items-center justify-between gap-4"
+            className="print:hidden p-4 rounded-2xl border shadow-sm space-y-4"
           >
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4 opacity-65" />
-                <span className="text-xs font-semibold">Salarié :</span>
-                <select
-                  value={activePayslip.input.id}
-                  onChange={(e) => {
-                    setPrintAllMode(false);
-                    setSelectedEmpId(e.target.value);
+            {/* Top Row: Preview Selector + Template Style + Print Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4 opacity-65" />
+                  <span className="text-xs font-semibold">Aperçu :</span>
+                  <select
+                    value={activePayslip.input.id}
+                    onChange={(e) => {
+                      setPrintScope("single");
+                      setSelectedEmpId(e.target.value);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-black/10 text-xs font-bold bg-transparent outline-none"
+                  >
+                    {session.payslips.map((p) => (
+                      <option key={p.input.id} value={p.input.id}>
+                        {p.input.matricule} — {p.input.nom_complet} ({formatMad(p.net_a_payer)} MAD)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Template Style Selector: Prestige vs Eco-Ink */}
+                <div
+                  style={{
+                    backgroundColor: "var(--bg-surface-muted)",
+                    borderColor: "var(--border-subtle)",
                   }}
-                  className="px-3.5 py-2 rounded-xl border border-black/10 text-xs font-bold bg-transparent outline-none"
+                  className="inline-flex items-center p-1 rounded-xl border text-xs"
                 >
-                  {session.payslips.map((p) => (
-                    <option key={p.input.id} value={p.input.id}>
-                      {p.input.matricule} — {p.input.nom_complet} ({formatMad(p.net_a_payer)} MAD)
-                    </option>
-                  ))}
-                </select>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPayslipStyle("prestige")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
+                      payslipStyle === "prestige"
+                        ? "bg-[#0B2822] text-[#E6C792] shadow-sm"
+                        : "opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Modèle Prestige</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPayslipStyle("eco")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
+                      payslipStyle === "eco"
+                        ? "bg-white text-slate-900 border border-slate-300 shadow-sm"
+                        : "opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <Droplets className="w-3.5 h-3.5" />
+                    <span>Modèle Éco-Encre</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Template Style Selector: Prestige vs Eco-Ink */}
-              <div
-                style={{
-                  backgroundColor: "var(--bg-surface-muted)",
-                  borderColor: "var(--border-subtle)",
-                }}
-                className="inline-flex items-center p-1 rounded-xl border text-xs"
-              >
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
-                  type="button"
-                  onClick={() => handleSelectPayslipStyle("prestige")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
-                    payslipStyle === "prestige"
-                      ? "bg-[#0B2822] text-[#E6C792] shadow-sm"
-                      : "opacity-70 hover:opacity-100"
-                  }`}
+                  onClick={() => handlePrint("single")}
+                  style={{
+                    backgroundColor: "var(--bg-surface-muted)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold hover:opacity-90"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Modèle Prestige</span>
+                  <Printer className="w-4 h-4" />
+                  <span>Imprimer l'aperçu (1 page)</span>
                 </button>
 
                 <button
-                  type="button"
-                  onClick={() => handleSelectPayslipStyle("eco")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
-                    payslipStyle === "eco"
-                      ? "bg-white text-slate-900 border border-slate-300 shadow-sm"
-                      : "opacity-70 hover:opacity-100"
-                  }`}
+                  onClick={() => handlePrint("selected")}
+                  disabled={selectedPayslips.length === 0}
+                  style={{ backgroundColor: "var(--accent-primary)" }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-semibold shadow-sm hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <Droplets className="w-3.5 h-3.5" />
-                  <span>Modèle Éco-Encre</span>
+                  <Printer className="w-4 h-4" />
+                  <span>
+                    Imprimer la sélection ({selectedPayslips.length}{" "}
+                    {selectedPayslips.length > 1 ? "pages" : "page"} A4)
+                  </span>
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                onClick={() => handlePrint(false)}
-                style={{
-                  backgroundColor: "var(--bg-surface-muted)",
-                  borderColor: "var(--border-subtle)",
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold hover:opacity-90"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Imprimer / PDF ce bulletin</span>
-              </button>
+            {/* Bottom Row: Interactive Employee Checklist for Custom Batch Printing */}
+            <div
+              style={{
+                backgroundColor: "var(--bg-surface-muted)",
+                borderColor: "var(--border-subtle)",
+              }}
+              className="p-3.5 rounded-xl border space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold">
+                    Sélection des bulletins à imprimer :
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold tabular-nums">
+                    {selectedPayslips.length} / {session.payslips.length} sélectionné(s)
+                  </span>
+                </div>
 
-              <button
-                onClick={() => handlePrint(true)}
-                style={{ backgroundColor: "var(--accent-primary)" }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-semibold shadow-sm hover:opacity-95"
-              >
-                <Printer className="w-4 h-4" />
-                <span>
-                  Tout le lot ({session.payslips.length} pages A4)
-                </span>
-              </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {session.payslips.length > 4 && (
+                    <div
+                      style={{
+                        backgroundColor: "var(--bg-surface)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs"
+                    >
+                      <Search className="w-3.5 h-3.5 opacity-50" />
+                      <input
+                        type="text"
+                        value={empSearchQuery}
+                        onChange={(e) => setEmpSearchQuery(e.target.value)}
+                        placeholder="Filtrer par nom / mat..."
+                        className="bg-transparent text-xs outline-none w-36"
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleSelectAllForPrint}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-700/10 text-emerald-800 hover:bg-emerald-700/20 text-[11px] font-semibold transition"
+                  >
+                    Tout cocher
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleClearAllForPrint}
+                    className="px-2.5 py-1 rounded-lg bg-black/5 hover:bg-black/10 text-[11px] font-semibold transition"
+                  >
+                    Tout décocher
+                  </button>
+                </div>
+              </div>
+
+              {/* Employee Pills Grid */}
+              <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+                {filteredPayslipsForChecklist.map((p) => {
+                  const isChecked = selectedForPrintIds.includes(p.input.id);
+                  const isPreviewed = activePayslip.input.id === p.input.id;
+                  return (
+                    <div
+                      key={p.input.id}
+                      style={{
+                        backgroundColor: isChecked
+                          ? "var(--bg-surface)"
+                          : "transparent",
+                        borderColor: isPreviewed
+                          ? "var(--accent-primary)"
+                          : isChecked
+                          ? "rgba(16, 185, 129, 0.45)"
+                          : "var(--border-subtle)",
+                      }}
+                      className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs transition ${
+                        isChecked ? "shadow-xs font-medium" : "opacity-60"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleEmployeeForPrint(p.input.id)}
+                        title={
+                          isChecked
+                            ? "Retirer de l'impression"
+                            : "Ajouter à l'impression"
+                        }
+                        className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${
+                          isChecked
+                            ? "bg-emerald-700 border-emerald-700 text-white"
+                            : "border-slate-400 bg-white"
+                        }`}
+                      >
+                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrintScope("single");
+                          setSelectedEmpId(p.input.id);
+                        }}
+                        title="Cliquer pour afficher l'aperçu de ce bulletin"
+                        className="text-left flex items-center gap-1.5 hover:underline"
+                      >
+                        <span className="font-mono text-[11px] opacity-70">
+                          {p.input.matricule}
+                        </span>
+                        <span className="truncate max-w-[160px]">
+                          {p.input.nom_complet}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -533,11 +698,7 @@ export default function DocumentsModule({ onNavigate }: DocumentsModuleProps) {
                       } border rounded-lg px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] shrink-0`}
                     >
                       {/* Left Column */}
-                      <div
-                        className={`space-y-1 border-r pr-4 ${
-                          isEco ? "border-slate-300" : "border-slate-300"
-                        }`}
-                      >
+                      <div className="space-y-1 border-r border-slate-300 pr-4">
                         <div className="flex justify-between">
                           <span className="text-slate-500">Matricule :</span>
                           <strong className="font-mono">
