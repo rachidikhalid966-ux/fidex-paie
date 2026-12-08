@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Building2,
   Landmark,
+  AlertTriangle,
 } from "lucide-react";
 import { loadRamSessionFromBrowser } from "../lib/moroccanPayrollEngine";
 
@@ -44,7 +45,7 @@ export default function DeclarationsModule({
           Aucune donnée de paie en mémoire RAM
         </h2>
         <p className="text-xs opacity-70 leading-relaxed">
-          Calculez d'abord la paie du mois pour générer automatiquement le bordereau Damancom (CNSS/AMO) et l'état DGI SIMPL-IR.
+          Calculez d'abord la paie du mois pour générer automatiquement le bordereau Damancom (CNSS/AMO) et l'état DGI SIMPL-IR / 9421.
         </p>
         <button
           onClick={() => onNavigate("payroll")}
@@ -58,7 +59,7 @@ export default function DeclarationsModule({
     );
   }
 
-  // Aggregate CNSS / AMO / IPE / TFP details
+  // Aggregate CNSS / AMO / IPE / TFP details & exemptions
   const cnssBreakdown = useMemo(() => {
     const sumBasePlaf = round2(
       session.payslips.reduce((s, p) => s + p.base_cnss_plafonnee, 0)
@@ -99,6 +100,10 @@ export default function DeclarationsModule({
         ipePat
     );
 
+    const exoneresCnssCount = session.payslips.filter(
+      (p) => p.input.exonere_cnss
+    ).length;
+
     return {
       sumBasePlaf,
       sumSbi,
@@ -112,34 +117,77 @@ export default function DeclarationsModule({
       ipeSal,
       ipePat,
       totalDamancom,
+      exoneresCnssCount,
+    };
+  }, [session]);
+
+  const irSummary = useMemo(() => {
+    const totalSni = round2(
+      session.payslips.reduce((s, p) => s + p.salaire_net_imposable, 0)
+    );
+    const totalPretLogement = round2(
+      session.payslips.reduce((s, p) => s + p.deduction_pret_logement, 0)
+    );
+    const exoneresIrCount = session.payslips.filter(
+      (p) => p.input.exonere_ir
+    ).length;
+    const missingAddressCount = session.payslips.filter(
+      (p) => !p.input.adresse || p.input.adresse.trim().length === 0
+    ).length;
+
+    return {
+      totalSni,
+      totalPretLogement,
+      exoneresIrCount,
+      missingAddressCount,
     };
   }, [session]);
 
   const handleExportDamancom = () => {
-    const rows = session.payslips.map((p) => ({
-      Num_Affiliation_Employeur: session.companyCnss,
-      Periode: `${session.periodYear}${String(session.periodMonth).padStart(
-        2,
-        "0"
-      )}`,
-      Num_CNSS_Salarie: p.input.cnss_number || "A_COMPLETER",
-      Nom_Prenom: p.input.nom_complet,
-      CIN: p.input.cin,
-      Jours_Declares: p.input.jours_travailles,
-      Salaire_Brut_Imposable_MAD: p.salaire_brut_imposable,
-      Salaire_Plafonne_6000_MAD: p.base_cnss_plafonnee,
-      Part_Salariale_CNSS_AMO_IPE: round2(
+    const rows = session.payslips.map((p) => {
+      const partSal = round2(
         p.cnss_salariale + p.ipe_salariale + p.amo_salariale
-      ),
-      Part_Patronale_Totale: round2(
+      );
+      const partPat = round2(
         p.cnss_patronale +
           p.allocations_familiales +
           p.tfp_patronale +
           p.amo_patronale +
           p.amo_solidarite +
           p.ipe_patronale
-      ),
-    }));
+      );
+
+      let regimeCnss = "Régime Général";
+      if (p.input.exonere_cnss && p.input.exonere_amo) {
+        regimeCnss = `Exonéré CNSS & AMO (${p.input.type_contrat || "Stage"})`;
+      } else if (p.input.exonere_cnss) {
+        regimeCnss = `Exonéré CNSS / AMO due (${p.input.type_contrat || "ANAPEC"})`;
+      }
+
+      return {
+        Num_Affiliation_Employeur: session.companyCnss,
+        Periode: `${session.periodYear}${String(session.periodMonth).padStart(
+          2,
+          "0"
+        )}`,
+        Num_CNSS_Salarie:
+          p.input.cnss_number ||
+          (p.input.exonere_cnss ? "EXONERE" : "A_COMPLETER"),
+        Nom_Prenom: p.input.nom_complet,
+        Type_Piece: p.input.type_piece || "CIN",
+        Numero_Piece: p.input.cin || "A_COMPLETER",
+        Type_Contrat: p.input.type_contrat || "CDI",
+        Regime_Assujettissement: regimeCnss,
+        Date_Entree: p.input.date_embauche,
+        Date_Sortie: p.input.date_depart || "",
+        Jours_Declares: p.input.jours_travailles,
+        Salaire_Brut_Imposable_MAD: p.salaire_brut_imposable,
+        Salaire_Plafonne_6000_MAD: p.base_cnss_plafonnee,
+        Part_Salariale_CNSS_AMO_IPE: partSal,
+        Part_Patronale_Totale: partPat,
+        Total_Cotisations_MAD: round2(partSal + partPat),
+      };
+    });
 
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
@@ -156,18 +204,31 @@ export default function DeclarationsModule({
     const rows = session.payslips.map((p) => ({
       ICE_Employeur: session.companyIce,
       Periode: session.periodLabel,
-      CIN: p.input.cin || "A_COMPLETER",
+      Type_Piece: p.input.type_piece || "CIN",
+      Numero_Piece: p.input.cin || "A_COMPLETER",
       Nom_Prenom: p.input.nom_complet,
+      Adresse_Domicile: p.input.adresse || "A_COMPLETER",
+      Ville: p.input.ville || "",
+      Type_Contrat: p.input.type_contrat || "CDI",
+      Date_Entree: p.input.date_embauche,
+      Date_Sortie: p.input.date_depart || "",
       Situation_Familiale: p.input.situation_familiale,
       Enfants_Charge: p.input.enfants_charge,
       Salaire_Brut_Global_MAD: p.salaire_brut_global,
+      Avantages_Nature_MAD: p.avantages_nature,
       Indemnites_Exonerees_MAD: round2(
-        p.indemnite_transport_exoneree + p.prime_panier_exoneree
+        p.indemnite_transport_exoneree +
+          p.prime_panier_exoneree +
+          p.indemnite_deplacement_exoneree
       ),
       Salaire_Brut_Imposable_MAD: p.salaire_brut_imposable,
-      Cotisations_Sociales_Deductibles: p.total_cotisations_salariales,
+      Cotisations_Sociales_Mutuelle_Deductibles: p.total_cotisations_salariales,
       Frais_Professionnels_MAD: p.frais_professionnels,
+      Deduction_Interets_Pret_Logement_MAD: p.deduction_pret_logement,
       Salaire_Net_Imposable_MAD: p.salaire_net_imposable,
+      Statut_Fiscal_IR: p.input.exonere_ir
+        ? `Exonéré IR (${p.input.type_contrat || "ANAPEC/Stage"})`
+        : "Imposable Barème 2026",
       IR_Retenu_Source_MAD: p.ir_net,
     }));
 
@@ -176,9 +237,13 @@ export default function DeclarationsModule({
     XLSX.utils.book_append_sheet(wb, ws, "SIMPL_IR_Etat9421");
     XLSX.writeFile(
       wb,
-      `Declaration_DGI_SIMPL_IR_${session.companyName.replace(/\s+/g, "_")}_${
-        session.periodYear
-      }_${String(session.periodMonth).padStart(2, "0")}.xlsx`
+      `Declaration_DGI_SIMPL_IR_9421_${session.companyName.replace(
+        /\s+/g,
+        "_"
+      )}_${session.periodYear}_${String(session.periodMonth).padStart(
+        2,
+        "0"
+      )}.xlsx`
     );
   };
 
@@ -220,6 +285,12 @@ export default function DeclarationsModule({
                 </div>
               </div>
             </div>
+
+            {cnssBreakdown.exoneresCnssCount > 0 && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px]">
+                <strong>Note :</strong> {cnssBreakdown.exoneresCnssCount} salarié(s) sous contrat exonéré (ANAPEC / Stage) inclus avec leur régime spécifique.
+              </div>
+            )}
 
             <div className="overflow-x-auto border rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -362,9 +433,20 @@ export default function DeclarationsModule({
               </div>
             </div>
 
+            {irSummary.missingAddressCount > 0 && (
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>
+                  {irSummary.missingAddressCount} salarié(s) sans adresse renseignée (champ requis par la DGI pour l'État 9421 annuel).
+                </span>
+              </div>
+            )}
+
             <div className="divide-y divide-black/5 border rounded-xl text-xs">
               <div className="p-3 flex justify-between">
-                <span className="opacity-75">Effectif imposable déclaré</span>
+                <span className="opacity-75">
+                  Effectif déclaré (dont {irSummary.exoneresIrCount} exonéré(s) IR)
+                </span>
                 <strong className="font-mono">
                   {session.totals.employeesCount} salarié(s)
                 </strong>
@@ -385,18 +467,20 @@ export default function DeclarationsModule({
                   {formatMad(session.totals.totalBrutImposable)} MAD
                 </strong>
               </div>
+              {irSummary.totalPretLogement > 0 && (
+                <div className="p-3 flex justify-between text-emerald-700">
+                  <span>Déduction intérêts prêt logement</span>
+                  <strong className="font-mono">
+                    -{formatMad(irSummary.totalPretLogement)} MAD
+                  </strong>
+                </div>
+              )}
               <div className="p-3 flex justify-between">
                 <span className="opacity-75">
                   Total Revenu Net Imposable (SNI)
                 </span>
                 <strong className="font-mono">
-                  {formatMad(
-                    session.payslips.reduce(
-                      (s, p) => s + p.salaire_net_imposable,
-                      0
-                    )
-                  )}{" "}
-                  MAD
+                  {formatMad(irSummary.totalSni)} MAD
                 </strong>
               </div>
               <div className="p-3.5 flex justify-between bg-[#0B2822] text-[#E6C792] font-bold rounded-b-xl">
